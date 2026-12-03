@@ -27,7 +27,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:0 12px 20px}
 <section class="card wide"><h2>1. Mở model VRM</h2><div class="row"><label class="filebtn" for="file">Chọn file VRM</label><input id="file" type="file" accept=".vrm,model/gltf-binary"><span id="filename" class="hint">Chưa có model</span></div><div id="status" class="status">Chọn một file .vrm để bắt đầu.</div><div class="stats" id="stats"></div><p class="hint">Model được xử lý cục bộ trong trình duyệt; không tải lên máy chủ. File trên 30 MB tự động tắt 3D Preview để giảm RAM. Bản gốc không bị thay đổi.</p></section>
 <section class="card"><h2>2. Preview model</h2><div id="viewport"></div><p class="hint">Kéo để xoay · vuốt trên điện thoại cũng được. Preview cần kết nối internet để tải thư viện 3D lần đầu.</p></section>
 <section class="card"><h2>3. Morph Target</h2><div class="row" style="margin-bottom:10px"><input id="search" type="search" placeholder="Tìm Morph Target..."><button class="secondary" id="all">Chọn tất cả</button><button class="secondary" id="none">Bỏ chọn</button></div><div id="morphs" class="list"><div class="empty">Hãy mở một model VRM trước.</div></div><div class="row" style="margin-top:12px"><button class="danger" id="remove" disabled>Xóa mục đã chọn</button><span id="selected" class="hint">0 mục được chọn</span></div></section>
-<section class="card wide"><h2>4. Xuất VRM</h2><div class="row"><button id="download" disabled>Tải VRM đã chỉnh sửa</button><button id="reset" class="secondary" disabled>Khôi phục danh sách ban đầu</button></div><p class="hint">Công cụ chỉnh cấu trúc GLB trực tiếp để giữ nguyên các chunk nhị phân và extension VRM. Morph Target đã xóa sẽ được gỡ khỏi các bind biểu cảm tương ứng. Hãy kiểm tra lại file xuất trong ứng dụng VRM bạn đang dùng trước khi thay thế bản gốc.</p></section>
+<section class="card wide"><h2>3. Auto Detect Unused Morph Targets</h2><div class="row"><button id="autoScan" class="secondary">Quét Morph Target thừa</button><button id="autoSelect" class="secondary" disabled>Chọn target rỗng an toàn</button><button id="autoDelete" class="danger" disabled>Auto Delete mục đã xác nhận</button></div><div id="autoReport" class="status">Quét để tìm target không tạo biến dạng. Target không liên kết VRM Expression chỉ được cảnh báo, không tự xóa.</div><div id="autoList" class="list"><div class="empty">Chưa quét model.</div></div><p class="hint">Chỉ tự động đề xuất xóa Morph Target có toàn bộ delta POSITION/NORMAL/TANGENT bằng 0. Target không được VRM Expression sử dụng sẽ được liệt kê riêng để kiểm tra; có thể vẫn được animation hoặc ứng dụng khác sử dụng.</p></section>\n<section class="card wide"><h2>4. Xuất VRM</h2><div class="row"><button id="download" disabled>Tải VRM đã chỉnh sửa</button><button id="reset" class="secondary" disabled>Khôi phục danh sách ban đầu</button></div><p class="hint">Công cụ chỉnh cấu trúc GLB trực tiếp để giữ nguyên các chunk nhị phân và extension VRM. Morph Target đã xóa sẽ được gỡ khỏi các bind biểu cảm tương ứng. Hãy kiểm tra lại file xuất trong ứng dụng VRM bạn đang dùng trước khi thay thế bản gốc.</p></section>
 </main><footer>Aster Workshop · GitHub Pages</footer>
 <script type="module">
 import * as THREE from 'three';
@@ -70,5 +70,46 @@ updateBindings(j,deleted);current={json:j,chunks:current.chunks};entries=makeEnt
 $('remove').addEventListener('click',()=>{if(!selected.size)return;if(!confirm('Xóa '+selected.size+' Morph Target đã chọn? Bản gốc vẫn được giữ nguyên.'))return;try{performDelete()}catch(e){say('Không thể xóa: '+e.message)}});
 $('download').addEventListener('click',()=>{try{const out=packGLB(current.json,current.chunks),url=URL.createObjectURL(new Blob([out],{type:'model/gltf-binary'})),a=document.createElement('a');a.href=url;a.download='Aster_MorphTarget_Cleaned.vrm';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);say('Đã tạo file VRM để tải xuống.')}catch(e){say('Lỗi xuất file: '+e.message)}});
 $('reset').addEventListener('click',async()=>{if(!original)return;current=parseGLB(original);entries=makeEntries(current.json);selected.clear();renderList();showStats();if(original.byteLength>PREVIEW_LIMIT)clearPreview('Đã khôi phục dữ liệu gốc. 3D Preview vẫn tắt để tiết kiệm RAM.');else await preview(original);$('download').disabled=false;say('Đã khôi phục danh sách từ file gốc.')});
-$('all').addEventListener('click',()=>{entries.forEach(e=>selected.add(e.key));renderList()});$('none').addEventListener('click',()=>{selected.clear();renderList()});$('search').addEventListener('input',renderList);
+$('all').addEventListener('click',()=>{entries.forEach(e=>selected.add(e.key));renderList()});$('none').addEventListener('click',()=>{selected.clear();renderList()});$('search').addEventListener('input',renderList);\n
+function accessorIsZero(j,chunks,ai){
+ const a=j.accessors?.[ai]; if(!a||a.bufferView===undefined||a.sparse) return false;
+ const bv=j.bufferViews?.[a.bufferView]; if(!bv||bv.buffer!==0) return false;
+ const bin=chunks.find(c=>c.type===0x004e4942)?.bytes;if(!bin)return false;
+ const sizes={5120:1,5121:1,5122:2,5123:2,5125:4,5126:4}, comps={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT2:4,MAT3:9,MAT4:16};
+ const size=sizes[a.componentType],n=comps[a.type];if(!size||!n)return false;
+ const stride=bv.byteStride||size*n,base=(bv.byteOffset||0)+(a.byteOffset||0),dv=new DataView(bin.buffer,bin.byteOffset,bin.byteLength);
+ for(let i=0;i<a.count;i++)for(let k=0;k<n;k++){const p=base+i*stride+k*size;if(p+size>bin.byteLength)return false;let v;
+  switch(a.componentType){case 5120:v=dv.getInt8(p);break;case 5121:v=dv.getUint8(p);break;case 5122:v=dv.getInt16(p,true);break;case 5123:v=dv.getUint16(p,true);break;case 5125:v=dv.getUint32(p,true);break;case 5126:v=dv.getFloat32(p,true);break;}
+  if(!Number.isFinite(v)||v!==0)return false;
+ }return true;
+}
+function scanUnused(){
+ const j=current.json,used=new Set(),nodeMeshes=new Map();(j.nodes||[]).forEach((n,i)=>{if(n.mesh!==undefined)nodeMeshes.set(i,n.mesh)});
+ const v0=j.extensions?.VRM?.blendShapeMaster?.blendShapeGroups||[];
+ for(const g of v0)for(const b of g.binds||[])used.add(b.mesh+':'+b.index);
+ const ex=j.extensions?.VRMC_vrm?.expressions||[];
+ for(const group of [...Object.values(ex.preset||{}),...Object.values(ex.custom||{})])for(const b of group.morphTargetBinds||[]){const mi=nodeMeshes.get(b.node);if(mi!==undefined)used.add(mi+':'+b.index)}
+ const zero=[],unbound=[];
+ for(const e of entries){const mesh=j.meshes[e.mesh],targetSets=(mesh.primitives||[]).map(p=>p.targets?.[e.index]).filter(Boolean);
+  const accessors=targetSets.flatMap(t=>['POSITION','NORMAL','TANGENT'].map(k=>t[k]).filter(x=>x!==undefined));
+  if(accessors.length&&accessors.every(ai=>accessorIsZero(j,current.chunks,ai)))zero.push(e);
+  else if(!used.has(e.key))unbound.push(e);
+ }
+ return {zero,unbound};
+}
+function renderAutoReport(result){
+ const root=$('autoList');root.innerHTML='';
+ const add=(heading,items,kind)=>{const h=document.createElement('div');h.className='hint';h.style.fontWeight='700';h.textContent=heading+' ('+items.length+')';root.appendChild(h);
+  for(const e of items){const d=document.createElement('div');d.className='item';const c=document.createElement('input');c.type='checkbox';c.checked=kind==='zero';c.disabled=kind!=='zero';if(kind==='zero')c.addEventListener('change',()=>{c.checked?selected.add(e.key):selected.delete(e.key);updateSelected()});const l=document.createElement('label');l.textContent=e.name;const sm=document.createElement('small');sm.textContent=e.meshName+' · index '+e.index;l.appendChild(sm);d.append(c,l);root.appendChild(d)}
+ };
+ add('Target rỗng / không có delta biến dạng — có thể xóa an toàn',result.zero,'zero');
+ add('Không được VRM Expression tham chiếu — cần kiểm tra thủ công',result.unbound,'review');
+ if(!result.zero.length&&!result.unbound.length)root.innerHTML='<div class="empty">Không phát hiện Morph Target thừa theo các tiêu chí an toàn.</div>';
+ $('autoSelect').disabled=!result.zero.length;$('autoDelete').disabled=!result.zero.length;
+ $('autoReport').textContent='Kết quả: '+result.zero.length+' target rỗng; '+result.unbound.length+' target không được VRM Expression tham chiếu. Chỉ nhóm đầu được chọn để xóa tự động.';
+}
+$('autoScan').addEventListener('click',()=>{if(!current){$('autoReport').textContent='Hãy mở VRM trước.';return}try{renderAutoReport(scanUnused())}catch(e){$('autoReport').textContent='Không thể quét: '+e.message}});
+$('autoSelect').addEventListener('click',()=>{const r=scanUnused();r.zero.forEach(e=>selected.add(e.key));renderList();$('autoReport').textContent='Đã chọn '+r.zero.length+' target rỗng. Kiểm tra danh sách rồi xác nhận xóa.'});
+$('autoDelete').addEventListener('click',()=>{const r=scanUnused();if(!r.zero.length)return;r.zero.forEach(e=>selected.add(e.key));renderList();if(confirm('Xóa '+r.zero.length+' Morph Target được xác định là không có delta biến dạng?'))performDelete();});
+
 </script></body></html>
