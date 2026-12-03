@@ -27,7 +27,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:0 12px 20px}
 <section class="card wide"><h2>1. Mở model VRM</h2><div class="row"><label class="filebtn" for="file">Chọn file VRM</label><input id="file" type="file" accept=".vrm,model/gltf-binary"><span id="filename" class="hint">Chưa có model</span></div><div id="status" class="status">Chọn một file .vrm để bắt đầu.</div><div class="stats" id="stats"></div><p class="hint">Model được xử lý cục bộ trong trình duyệt; không tải lên máy chủ. File trên 30 MB tự động tắt 3D Preview để giảm RAM. Bản gốc không bị thay đổi.</p></section>
 <section class="card"><h2>2. Preview model</h2><div id="viewport"></div><p class="hint">Kéo để xoay · vuốt trên điện thoại cũng được. Preview cần kết nối internet để tải thư viện 3D lần đầu.</p></section>
 <section class="card"><h2>3. Morph Target</h2><div class="row" style="margin-bottom:10px"><input id="search" type="search" placeholder="Tìm Morph Target..."><button class="secondary" id="all">Chọn tất cả</button><button class="secondary" id="none">Bỏ chọn</button></div><div id="morphs" class="list"><div class="empty">Hãy mở một model VRM trước.</div></div><div class="row" style="margin-top:12px"><button class="danger" id="remove" disabled>Xóa mục đã chọn</button><span id="selected" class="hint">0 mục được chọn</span></div></section>
-<section class="card wide"><h2>3. Auto Detect Unused Morph Targets</h2><div class="row"><button id="autoScan" class="secondary">Quét Morph Target thừa</button><button id="autoSelect" class="secondary" disabled>Chọn target rỗng an toàn</button><button id="autoDelete" class="danger" disabled>Auto Delete mục đã xác nhận</button></div><div id="autoReport" class="status">Quét để tìm target không tạo biến dạng. Target không liên kết VRM Expression chỉ được cảnh báo, không tự xóa.</div><div id="autoList" class="list"><div class="empty">Chưa quét model.</div></div><p class="hint">Chỉ tự động đề xuất xóa Morph Target có toàn bộ delta POSITION/NORMAL/TANGENT bằng 0. Target không được VRM Expression sử dụng sẽ được liệt kê riêng để kiểm tra; có thể vẫn được animation hoặc ứng dụng khác sử dụng.</p></section>\n<section class="card wide"><h2>4. Xuất VRM</h2><div class="row"><button id="download" disabled>Tải VRM đã chỉnh sửa</button><button id="reset" class="secondary" disabled>Khôi phục danh sách ban đầu</button></div><p class="hint">Công cụ chỉnh cấu trúc GLB trực tiếp để giữ nguyên các chunk nhị phân và extension VRM. Morph Target đã xóa sẽ được gỡ khỏi các bind biểu cảm tương ứng. Hãy kiểm tra lại file xuất trong ứng dụng VRM bạn đang dùng trước khi thay thế bản gốc.</p></section>
+<section class="card wide"><h2>3. Auto Delete Morph Target không có trong BlendShape</h2><div class="row"><button id="autoScan" class="secondary">Quét Morph Target ngoài BlendShape</button><button id="autoSelect" class="secondary" disabled>Chọn tất cả target ngoài BlendShape</button><button id="autoDelete" class="danger" disabled>Auto Delete target ngoài BlendShape</button></div><div id="autoReport" class="status">Quét để tìm Morph Target không được bất kỳ BlendShape / Expression nào tham chiếu.</div><div id="autoList" class="list"><div class="empty">Chưa quét model.</div></div><p class="hint">Morph Target được giữ lại nếu có ít nhất một bind trong VRM 0.x BlendShapeGroup hoặc VRM 1.0 Expression. Target không được BlendShape tham chiếu sẽ được đưa vào danh sách xóa. Lưu ý: chúng vẫn có thể được animation hoặc ứng dụng khác sử dụng.</p></section>\n<section class="card wide"><h2>4. Xuất VRM</h2><div class="row"><button id="download" disabled>Tải VRM đã chỉnh sửa</button><button id="reset" class="secondary" disabled>Khôi phục danh sách ban đầu</button></div><p class="hint">Công cụ chỉnh cấu trúc GLB trực tiếp để giữ nguyên các chunk nhị phân và extension VRM. Morph Target đã xóa sẽ được gỡ khỏi các bind biểu cảm tương ứng. Hãy kiểm tra lại file xuất trong ứng dụng VRM bạn đang dùng trước khi thay thế bản gốc.</p></section>
 </main><footer>Aster Workshop · GitHub Pages</footer>
 <script type="module">
 import * as THREE from 'three';
@@ -84,32 +84,32 @@ function accessorIsZero(j,chunks,ai){
  }return true;
 }
 function scanUnused(){
- const j=current.json,used=new Set(),nodeMeshes=new Map();(j.nodes||[]).forEach((n,i)=>{if(n.mesh!==undefined)nodeMeshes.set(i,n.mesh)});
+ const j=current.json,used=new Set(),nodeMeshes=new Map();
+ (j.nodes||[]).forEach((n,i)=>{if(n.mesh!==undefined)nodeMeshes.set(i,n.mesh)});
+ // VRM 0.x: bind.mesh là index của glTF mesh.
  const v0=j.extensions?.VRM?.blendShapeMaster?.blendShapeGroups||[];
- for(const g of v0)for(const b of g.binds||[])used.add(b.mesh+':'+b.index);
- const ex=j.extensions?.VRMC_vrm?.expressions||[];
- for(const group of [...Object.values(ex.preset||{}),...Object.values(ex.custom||{})])for(const b of group.morphTargetBinds||[]){const mi=nodeMeshes.get(b.node);if(mi!==undefined)used.add(mi+':'+b.index)}
- const zero=[],unbound=[];
- for(const e of entries){const mesh=j.meshes[e.mesh],targetSets=(mesh.primitives||[]).map(p=>p.targets?.[e.index]).filter(Boolean);
-  const accessors=targetSets.flatMap(t=>['POSITION','NORMAL','TANGENT'].map(k=>t[k]).filter(x=>x!==undefined));
-  if(accessors.length&&accessors.every(ai=>accessorIsZero(j,current.chunks,ai)))zero.push(e);
-  else if(!used.has(e.key))unbound.push(e);
- }
- return {zero,unbound};
+ for(const g of v0)for(const b of g.binds||[])if(Number.isInteger(b.mesh)&&Number.isInteger(b.index))used.add(b.mesh+':'+b.index);
+ // VRM 1.0: bind.node trỏ tới node chứa mesh, bind.index là Morph Target index.
+ const ex=j.extensions?.VRMC_vrm?.expressions||{};
+ for(const group of [...Object.values(ex.preset||{}),...Object.values(ex.custom||{})])
+  for(const b of group?.morphTargetBinds||[]){const mi=nodeMeshes.get(b.node);if(mi!==undefined&&Number.isInteger(b.index))used.add(mi+':'+b.index)}
+ return {unused:entries.filter(e=>!used.has(e.key)),usedCount:used.size};
 }
 function renderAutoReport(result){
  const root=$('autoList');root.innerHTML='';
- const add=(heading,items,kind)=>{const h=document.createElement('div');h.className='hint';h.style.fontWeight='700';h.textContent=heading+' ('+items.length+')';root.appendChild(h);
-  for(const e of items){const d=document.createElement('div');d.className='item';const c=document.createElement('input');c.type='checkbox';c.checked=kind==='zero';c.disabled=kind!=='zero';if(kind==='zero')c.addEventListener('change',()=>{c.checked?selected.add(e.key):selected.delete(e.key);updateSelected()});const l=document.createElement('label');l.textContent=e.name;const sm=document.createElement('small');sm.textContent=e.meshName+' · index '+e.index;l.appendChild(sm);d.append(c,l);root.appendChild(d)}
- };
- add('Target rỗng / không có delta biến dạng — có thể xóa an toàn',result.zero,'zero');
- add('Không được VRM Expression tham chiếu — cần kiểm tra thủ công',result.unbound,'review');
- if(!result.zero.length&&!result.unbound.length)root.innerHTML='<div class="empty">Không phát hiện Morph Target thừa theo các tiêu chí an toàn.</div>';
- $('autoSelect').disabled=!result.zero.length;$('autoDelete').disabled=!result.zero.length;
- $('autoReport').textContent='Kết quả: '+result.zero.length+' target rỗng; '+result.unbound.length+' target không được VRM Expression tham chiếu. Chỉ nhóm đầu được chọn để xóa tự động.';
+ if(!result.unused.length)root.innerHTML='<div class="empty">Tất cả Morph Target đều đang được BlendShape / Expression tham chiếu.</div>';
+ for(const e of result.unused){
+  const d=document.createElement('div');d.className='item';
+  const c=document.createElement('input');c.type='checkbox';c.checked=true;
+  c.addEventListener('change',()=>{c.checked?selected.add(e.key):selected.delete(e.key);updateSelected()});
+  const l=document.createElement('label');l.textContent=e.name;
+  const sm=document.createElement('small');sm.textContent=e.meshName+' · index '+e.index+' · không có BlendShape bind';
+  l.appendChild(sm);d.append(c,l);root.appendChild(d);
+ }
+ $('autoSelect').disabled=!result.unused.length;$('autoDelete').disabled=!result.unused.length;
+ $('autoReport').textContent='Kết quả: '+result.unused.length+' Morph Target không được BlendShape / Expression nào tham chiếu. '+result.usedCount+' bind đã được đối chiếu. Các target trong danh sách là ứng viên xóa.';
 }
 $('autoScan').addEventListener('click',()=>{if(!current){$('autoReport').textContent='Hãy mở VRM trước.';return}try{renderAutoReport(scanUnused())}catch(e){$('autoReport').textContent='Không thể quét: '+e.message}});
-$('autoSelect').addEventListener('click',()=>{const r=scanUnused();r.zero.forEach(e=>selected.add(e.key));renderList();$('autoReport').textContent='Đã chọn '+r.zero.length+' target rỗng. Kiểm tra danh sách rồi xác nhận xóa.'});
-$('autoDelete').addEventListener('click',()=>{const r=scanUnused();if(!r.zero.length)return;r.zero.forEach(e=>selected.add(e.key));renderList();if(confirm('Xóa '+r.zero.length+' Morph Target được xác định là không có delta biến dạng?'))performDelete();});
-
+$('autoSelect').addEventListener('click',()=>{const r=scanUnused();r.unused.forEach(e=>selected.add(e.key));renderList();$('autoReport').textContent='Đã chọn '+r.unused.length+' Morph Target không có trong BlendShape. Kiểm tra danh sách trước khi xóa.'});
+$('autoDelete').addEventListener('click',()=>{const r=scanUnused();if(!r.unused.length)return;r.unused.forEach(e=>selected.add(e.key));renderList();if(confirm('Xóa '+r.unused.length+' Morph Target không được BlendShape / Expression tham chiếu? Các target này có thể vẫn được animation hoặc ứng dụng khác sử dụng.'))performDelete();});
 </script></body></html>
