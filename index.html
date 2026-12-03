@@ -31,7 +31,7 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:0 12px 20px}
 </main><footer>Aster Workshop · GitHub Pages</footer>
 <script type="module">
 const $=id=>document.getElementById(id);
-let original=null,current=null,entries=[],selected=new Set(),objectUrl=null,vrm=null;
+let original=null,current=null,entries=[],selected=new Set(),autoCandidates=[],objectUrl=null,vrm=null;
 let THREE=null,GLTFLoader=null,OrbitControls=null,VRMLoaderPlugin=null,VRMUtils=null;
 let scene=null,camera=null,renderer=null,controls=null,previewInitPromise=null,loadedFileSize=0;
 async function initPreview(){
@@ -92,7 +92,7 @@ const j=structuredClone(current.json);for(const [mi,set] of deleted){const mesh=
 if(Array.isArray(mesh.weights))mesh.weights=mesh.weights.filter((_,i)=>!set.has(i));
 if(Array.isArray(mesh.extras?.targetNames))mesh.extras.targetNames=mesh.extras.targetNames.filter((_,i)=>!set.has(i));for(const p of mesh.primitives||[])if(Array.isArray(p.extras?.targetNames))p.extras.targetNames=p.extras.targetNames.filter((_,i)=>!set.has(i));for(const n of j.nodes||[])if(n.mesh===mi&&Array.isArray(n.weights))n.weights=n.weights.filter((_,i)=>!set.has(i));
 }
-updateBindings(j,deleted);current={json:j,chunks:current.chunks};entries=makeEntries(j);selected.clear();renderList();showStats();$('download').disabled=false;say('Đã loại bỏ Morph Target đã chọn khỏi cấu trúc model. Nhấn Tải VRM để xuất file.')}
+updateBindings(j,deleted);current={json:j,chunks:current.chunks};entries=makeEntries(j);selected.clear();autoCandidates=[];renderList();showStats();$('autoList').innerHTML='<div class="empty">Đã thay đổi model. Hãy quét lại để cập nhật danh sách.</div>';$('autoReport').textContent='Danh sách quét cũ đã được làm mới để tránh xóa nhầm.';$('autoSelect').disabled=true;$('autoDelete').disabled=true;$('download').disabled=false;say('Đã loại bỏ Morph Target đã chọn khỏi cấu trúc model. Nhấn Tải VRM để xuất file.')}
 $('remove').addEventListener('click',()=>{if(!selected.size)return;if(!confirm('Xóa '+selected.size+' Morph Target đã chọn? Bản gốc vẫn được giữ nguyên.'))return;try{performDelete()}catch(e){say('Không thể xóa: '+e.message)}});
 $('download').addEventListener('click',()=>{try{const out=packGLB(current.json,current.chunks),url=URL.createObjectURL(new Blob([out],{type:'model/gltf-binary'})),a=document.createElement('a');a.href=url;a.download='Aster_MorphTarget_Cleaned.vrm';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);say('Đã tạo file VRM để tải xuống.')}catch(e){say('Lỗi xuất file: '+e.message)}});
 $('reset').addEventListener('click',async()=>{if(!original)return;current=parseGLB(original);entries=makeEntries(current.json);selected.clear();renderList();showStats();if(original.byteLength>PREVIEW_LIMIT)clearPreview('Đã khôi phục dữ liệu gốc. 3D Preview vẫn tắt để tiết kiệm RAM.');else await preview(original);$('download').disabled=false;say('Đã khôi phục danh sách từ file gốc.')});
@@ -136,6 +136,6 @@ function renderAutoReport(result){
  $('autoReport').textContent='Kết quả: '+result.unused.length+' Morph Target không được BlendShape / Expression nào tham chiếu. '+result.usedCount+' bind đã được đối chiếu. Các target trong danh sách là ứng viên xóa.';
 }
 $('autoScan').addEventListener('click',()=>{if(!current){$('autoReport').textContent='Hãy mở VRM trước.';return}try{renderAutoReport(scanUnused())}catch(e){$('autoReport').textContent='Không thể quét: '+e.message}});
-$('autoSelect').addEventListener('click',()=>{const r=scanUnused();r.unused.forEach(e=>selected.add(e.key));renderList();$('autoReport').textContent='Đã chọn '+r.unused.length+' Morph Target không có trong BlendShape. Kiểm tra danh sách trước khi xóa.'});
-$('autoDelete').addEventListener('click',()=>{const r=scanUnused();if(!r.unused.length)return;r.unused.forEach(e=>selected.add(e.key));renderList();if(confirm('Xóa '+r.unused.length+' Morph Target không được BlendShape / Expression tham chiếu? Các target này có thể vẫn được animation hoặc ứng dụng khác sử dụng.'))performDelete();});
+$('autoSelect').addEventListener('click',()=>{const r=scanUnused();autoCandidates=r.unused.map(e=>e.key);selected.clear();autoCandidates.forEach(k=>selected.add(k));renderList();$('autoReport').textContent='Đã chọn chính xác '+r.unused.length+' Morph Target ngoài BlendShape. Các lựa chọn thủ công cũ đã được bỏ để tránh xóa nhầm.'});
+$('autoDelete').addEventListener('click',()=>{const r=scanUnused();if(!r.unused.length)return;autoCandidates=r.unused.map(e=>e.key);selected.clear();autoCandidates.forEach(k=>selected.add(k));renderList();if(confirm('Chỉ xóa '+autoCandidates.length+' Morph Target không được VRM BlendShape / Expression tham chiếu? Các lựa chọn thủ công trước đó sẽ không bị xóa. Target vẫn có thể được animation hoặc ứng dụng khác sử dụng.'))performDelete();});
 </script></body></html>
