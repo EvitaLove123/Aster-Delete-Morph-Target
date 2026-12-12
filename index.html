@@ -27,8 +27,9 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:0 12px 20px}
 <section class="card wide"><h2>1. Mở model VRM</h2><div class="row"><label class="filebtn" for="file">Chọn file VRM</label><input id="file" type="file" accept=".vrm,model/gltf-binary"><span id="filename" class="hint">Chưa có model</span></div><div id="status" class="status">Chọn một file .vrm để bắt đầu.</div><div class="stats" id="stats"></div><p class="hint">Model được xử lý cục bộ trong trình duyệt; không tải lên máy chủ. Với file lớn, công cụ chỉ đọc metadata trước; geometry và texture được giữ dưới dạng dữ liệu file, không nạp toàn bộ vào RAM. Bản gốc không bị thay đổi.</p></section>
 <section class="card"><h2>2. Preview model</h2><div class="row" style="margin-bottom:10px"><button id="loadPreview" class="secondary" disabled>Tải 3D Preview</button></div><div id="viewport"></div><p class="hint">Preview được tải riêng khi em bấm nút để tránh làm treo bước đọc VRM trên Android. Kéo để xoay · vuốt trên điện thoại cũng được.</p></section>
 <section class="card"><h2>3. Morph Target</h2><div class="row" style="margin-bottom:10px"><input id="search" type="search" placeholder="Tìm Morph Target..."><button class="secondary" id="all">Chọn tất cả</button><button class="secondary" id="none">Bỏ chọn</button></div><div id="morphs" class="list"><div class="empty">Hãy mở một model VRM trước.</div></div><div class="row" style="margin-top:12px"><button class="danger" id="remove" disabled>Xóa mục đã chọn</button><span id="selected" class="hint">0 mục được chọn</span></div></section>
-<section class="card wide"><h2>3. Auto Delete Morph Target không có trong BlendShape</h2><div class="row"><button id="autoScan" class="secondary">Quét Morph Target ngoài BlendShape</button><button id="autoSelect" class="secondary" disabled>Chọn tất cả target ngoài BlendShape</button><button id="autoDelete" class="danger" disabled>Auto Delete target ngoài BlendShape</button></div><div id="autoReport" class="status">Quét để tìm Morph Target không được bất kỳ BlendShape / Expression nào tham chiếu.</div><div id="autoList" class="list"><div class="empty">Chưa quét model.</div></div><p class="hint">Morph Target được giữ lại nếu có ít nhất một bind trong VRM 0.x BlendShapeGroup hoặc VRM 1.0 Expression. Target không được BlendShape tham chiếu sẽ được đưa vào danh sách xóa. Lưu ý: chúng vẫn có thể được animation hoặc ứng dụng khác sử dụng.</p></section>
-<section class="card wide"><h2>4. Xuất VRM</h2><div class="row"><button id="download" disabled>Tải VRM đã chỉnh sửa</button><button id="reset" class="secondary" disabled>Khôi phục danh sách ban đầu</button></div><p class="hint">Công cụ chỉ chỉnh JSON metadata và giữ nguyên chunk nhị phân bằng cách tham chiếu trực tiếp tới phần file gốc; không giải mã geometry/texture. Morph Target đã xóa sẽ được gỡ khỏi các bind biểu cảm tương ứng. Hãy kiểm tra lại file xuất trong ứng dụng VRM bạn đang dùng trước khi thay thế bản gốc.</p></section>
+<section class="card wide"><h2>3. Auto Clean Custom BlendShape Presets</h2><div class="row"><button id="cleanCustom" class="danger" disabled>Xóa toàn bộ Custom Presets + Morph Target dư</button></div><div id="customReport" class="status">Xóa tất cả VRM 1.0 Custom Expressions và VRM 0.x BlendShapeGroup có presetName “unknown”, sau đó xóa Morph Target không còn được các preset còn lại tham chiếu.</div><p class="hint">Thao tác này bao gồm Dendes và các Custom Presets khác. Các preset biểu cảm chuẩn còn lại được giữ nguyên; Morph Target vẫn được preset chuẩn sử dụng sẽ không bị xóa. Bản gốc không bị thay đổi cho đến khi em tải file đã chỉnh sửa.</p></section>
+<section class="card wide"><h2>4. Auto Delete Morph Target không có trong BlendShape</h2><div class="row"><button id="autoScan" class="secondary">Quét Morph Target ngoài BlendShape</button><button id="autoSelect" class="secondary" disabled>Chọn tất cả target ngoài BlendShape</button><button id="autoDelete" class="danger" disabled>Auto Delete target ngoài BlendShape</button></div><div id="autoReport" class="status">Quét để tìm Morph Target không được bất kỳ BlendShape / Expression nào tham chiếu.</div><div id="autoList" class="list"><div class="empty">Chưa quét model.</div></div><p class="hint">Morph Target được giữ lại nếu có ít nhất một bind trong VRM 0.x BlendShapeGroup hoặc VRM 1.0 Expression. Target không được BlendShape tham chiếu sẽ được đưa vào danh sách xóa. Lưu ý: chúng vẫn có thể được animation hoặc ứng dụng khác sử dụng.</p></section>
+<section class="card wide"><h2>5. Xuất VRM</h2><div class="row"><button id="download" disabled>Tải VRM đã chỉnh sửa</button><button id="reset" class="secondary" disabled>Khôi phục danh sách ban đầu</button></div><p class="hint">Công cụ chỉ chỉnh JSON metadata và giữ nguyên chunk nhị phân bằng cách tham chiếu trực tiếp tới phần file gốc; không giải mã geometry/texture. Morph Target đã xóa sẽ được gỡ khỏi các bind biểu cảm tương ứng. Hãy kiểm tra lại file xuất trong ứng dụng VRM bạn đang dùng trước khi thay thế bản gốc.</p></section>
 </main><footer>Aster Workshop · GitHub Pages</footer>
 <script type="module">
 const $=id=>document.getElementById(id);
@@ -96,13 +97,13 @@ const PREVIEW_LIMIT=30*1024*1024;
 function clearPreview(message){if(vrm){if(scene)scene.remove(vrm.scene);if(VRMUtils)VRMUtils.deepDispose(vrm.scene);vrm=null}if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null}const old=$('previewNote');if(old)old.remove();const note=document.createElement('div');note.id='previewNote';note.style.cssText='position:absolute;inset:0;display:grid;place-items:center;padding:22px;text-align:center;color:#607095;font-size:14px;line-height:1.6;background:#f1f5ff';note.textContent=message;$('viewport').appendChild(note)}
 async function preview(file){clearPreview('Đang dựng preview...');if(file.size>PREVIEW_LIMIT){clearPreview('Đã bỏ qua 3D Preview để tiết kiệm RAM. Model lớn vẫn có thể quản lý Morph Target và xuất VRM bình thường.');return false}await initPreview();const note=$('previewNote');if(note)note.remove();objectUrl=URL.createObjectURL(file);const loader=new GLTFLoader();loader.register(parser=>new VRMLoaderPlugin(parser));const gltf=await loader.loadAsync(objectUrl);vrm=gltf.userData.vrm;if(vrm){VRMUtils.rotateVRM0(vrm);scene.add(vrm.scene)}else{scene.add(gltf.scene)}const box=new THREE.Box3().setFromObject(vrm?.scene||gltf.scene);const size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());camera.position.set(center.x,center.y+size.y*.12,center.z+Math.max(size.y*1.7,1.8));controls.target.copy(center);controls.update();return true}
 $('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{
- say('Đang đọc tiêu đề GLB...');$('loadPreview').disabled=true;loadedFileSize=f.size;
+ say('Đang đọc tiêu đề GLB...');$('loadPreview').disabled=true;$('cleanCustom').disabled=true;loadedFileSize=f.size;
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  const parsed=await parseGLBFile(f);
  if(!parsed.json.extensions?.VRMC_vrm&&!parsed.json.extensions?.VRM)throw Error('File không có extension VRM 0.x hoặc VRM 1.0.');
  originalFile=f;current=parsed;entries=makeEntries(current.json);selected.clear();
  $('filename').textContent=f.name+' ('+(f.size/1048576).toFixed(2)+' MB)';
- renderList();showStats();$('reset').disabled=false;$('download').disabled=false;
+ renderList();showStats();$('cleanCustom').disabled=false;$('reset').disabled=false;$('download').disabled=false;
  if(f.size>PREVIEW_LIMIT){clearPreview('Model '+(f.size/1048576).toFixed(2)+' MB · chỉ đọc metadata, không nạp geometry vào RAM.');$('loadPreview').disabled=true}
  else{clearPreview('Model đã đọc xong. Bấm “Tải 3D Preview” nếu muốn xem.');$('loadPreview').disabled=false}
  say('Đã đọc nhanh metadata: '+entries.length+' Morph Target. Dữ liệu mesh/texture chưa được nạp vào RAM.');
@@ -162,6 +163,48 @@ function renderAutoReport(result){
  $('autoSelect').disabled=!result.unused.length;$('autoDelete').disabled=!result.unused.length;
  $('autoReport').textContent='Kết quả: '+result.unused.length+' Morph Target không được BlendShape / Expression nào tham chiếu. '+result.usedCount+' bind đã được đối chiếu. Các target trong danh sách là ứng viên xóa.';
 }
+function cleanCustomPresets(){
+ const j=structuredClone(current.json);
+ const v1=j.extensions?.VRMC_vrm?.expressions;
+ let removedV1=0,removedV0=0;
+ if(v1&&v1.custom){removedV1=Object.keys(v1.custom).length;delete v1.custom;}
+ const v0=j.extensions?.VRM?.blendShapeMaster?.blendShapeGroups;
+ if(Array.isArray(v0)){
+  const kept=v0.filter(g=>String(g.presetName||'unknown').toLowerCase()!=='unknown');
+  removedV0=v0.length-kept.length;
+  j.extensions.VRM.blendShapeMaster.blendShapeGroups=kept;
+ }
+ const nodeMeshes=new Map();(j.nodes||[]).forEach((n,i)=>{if(n.mesh!==undefined)nodeMeshes.set(i,n.mesh)});
+ const used=new Set();
+ const groups1=j.extensions?.VRMC_vrm?.expressions||{};
+ for(const g of [...Object.values(groups1.preset||{}),...Object.values(groups1.custom||{})])
+  for(const b of g?.morphTargetBinds||[]){const mi=nodeMeshes.get(b.node);if(mi!==undefined&&Number.isInteger(b.index))used.add(mi+':'+b.index)}
+ for(const g of j.extensions?.VRM?.blendShapeMaster?.blendShapeGroups||[])
+  for(const b of g.binds||[])if(Number.isInteger(b.mesh)&&Number.isInteger(b.index))used.add(b.mesh+':'+b.index);
+ const deleted=new Map();
+ for(const e of makeEntries(j))if(!used.has(e.key)){if(!deleted.has(e.mesh))deleted.set(e.mesh,new Set());deleted.get(e.mesh).add(e.index)}
+ for(const [mi,set] of deleted){
+  const mesh=j.meshes[mi];
+  for(const p of mesh.primitives||[]){if(!p.targets)continue;p.targets=p.targets.filter((_,i)=>!set.has(i));if(!p.targets.length)delete p.targets}
+  if(Array.isArray(mesh.weights))mesh.weights=mesh.weights.filter((_,i)=>!set.has(i));
+  if(Array.isArray(mesh.extras?.targetNames))mesh.extras.targetNames=mesh.extras.targetNames.filter((_,i)=>!set.has(i));
+  for(const p of mesh.primitives||[])if(Array.isArray(p.extras?.targetNames))p.extras.targetNames=p.extras.targetNames.filter((_,i)=>!set.has(i));
+  for(const n of j.nodes||[])if(n.mesh===mi&&Array.isArray(n.weights))n.weights=n.weights.filter((_,i)=>!set.has(i));
+ }
+ if(deleted.size)updateBindings(j,deleted);
+ current={json:j,chunks:current.chunks};entries=makeEntries(j);selected.clear();autoCandidates=[];
+ renderList();showStats();
+ $('autoList').innerHTML='<div class="empty">Hãy quét lại nếu muốn kiểm tra các Morph Target còn dư.</div>';
+ $('autoReport').textContent='Custom presets đã xóa: VRM 1.0 '+removedV1+', VRM 0.x '+removedV0+'. Morph Target đã xóa vì không còn bind: '+[...deleted.values()].reduce((n,set)=>n+set.size,0)+'.';
+ $('autoSelect').disabled=true;$('autoDelete').disabled=true;$('download').disabled=false;
+ $('customReport').textContent='Hoàn tất. Các preset chuẩn còn lại và Morph Target đang được chúng sử dụng đã được giữ nguyên.';
+ say('Đã xóa Custom BlendShape Presets và Morph Target không còn được tham chiếu. Hãy tải VRM để lưu thay đổi.');
+}
+$('cleanCustom').addEventListener('click',()=>{
+ if(!current)return;
+ if(!confirm('Xóa toàn bộ Custom BlendShape Presets, bao gồm Dendes, và chỉ xóa những Morph Target không còn được các preset chuẩn tham chiếu?'))return;
+ try{cleanCustomPresets()}catch(e){$('customReport').textContent='Không thể làm sạch: '+e.message;say('Lỗi Auto Clean: '+e.message)}
+});
 $('autoScan').addEventListener('click',()=>{if(!current){$('autoReport').textContent='Hãy mở VRM trước.';return}try{renderAutoReport(scanUnused())}catch(e){$('autoReport').textContent='Không thể quét: '+e.message}});
 $('autoSelect').addEventListener('click',()=>{const r=scanUnused();autoCandidates=r.unused.map(e=>e.key);selected.clear();autoCandidates.forEach(k=>selected.add(k));renderList();$('autoReport').textContent='Đã chọn chính xác '+r.unused.length+' Morph Target ngoài BlendShape. Các lựa chọn thủ công cũ đã được bỏ để tránh xóa nhầm.'});
 $('autoDelete').addEventListener('click',()=>{const r=scanUnused();if(!r.unused.length)return;autoCandidates=r.unused.map(e=>e.key);selected.clear();autoCandidates.forEach(k=>selected.add(k));renderList();if(confirm('Chỉ xóa '+autoCandidates.length+' Morph Target không được VRM BlendShape / Expression tham chiếu? Các lựa chọn thủ công trước đó sẽ không bị xóa. Target vẫn có thể được animation hoặc ứng dụng khác sử dụng.'))performDelete();});
