@@ -35,7 +35,8 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:0 12px 20px}
 const $=id=>document.getElementById(id);
 let originalFile=null,current=null,entries=[],selected=new Set(),autoCandidates=[],objectUrl=null,vrm=null;
 let THREE=null,GLTFLoader=null,OrbitControls=null,VRMLoaderPlugin=null,VRMUtils=null;
-let scene=null,camera=null,renderer=null,controls=null,previewInitPromise=null,loadedFileSize=0;\nlet fbxMode=false,fbxRoot=null,fbxEntries=[];
+let scene=null,camera=null,renderer=null,controls=null,previewInitPromise=null,loadedFileSize=0;
+let fbxMode=false,fbxRoot=null,fbxEntries=[];
 async function initPreview(){
  if(renderer)return;
  if(previewInitPromise)return previewInitPromise;
@@ -96,7 +97,7 @@ function showStats(){const total=entries.length;$('stats').innerHTML='<span clas
 const PREVIEW_LIMIT=30*1024*1024;
 function clearPreview(message){if(vrm){if(scene)scene.remove(vrm.scene);if(VRMUtils)VRMUtils.deepDispose(vrm.scene);vrm=null}if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null}const old=$('previewNote');if(old)old.remove();const note=document.createElement('div');note.id='previewNote';note.style.cssText='position:absolute;inset:0;display:grid;place-items:center;padding:22px;text-align:center;color:#607095;font-size:14px;line-height:1.6;background:#f1f5ff';note.textContent=message;$('viewport').appendChild(note)}
 async function preview(file){clearPreview('Đang dựng preview...');if(file.size>PREVIEW_LIMIT){clearPreview('Đã bỏ qua 3D Preview để tiết kiệm RAM. Model lớn vẫn có thể quản lý Morph Target và xuất VRM bình thường.');return false}await initPreview();const note=$('previewNote');if(note)note.remove();objectUrl=URL.createObjectURL(file);const loader=new GLTFLoader();loader.register(parser=>new VRMLoaderPlugin(parser));const gltf=await loader.loadAsync(objectUrl);vrm=gltf.userData.vrm;if(vrm){VRMUtils.rotateVRM0(vrm);scene.add(vrm.scene)}else{scene.add(gltf.scene)}const box=new THREE.Box3().setFromObject(vrm?.scene||gltf.scene);const size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());camera.position.set(center.x,center.y+size.y*.12,center.z+Math.max(size.y*1.7,1.8));controls.target.copy(center);controls.update();return true}
-$('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(/\\.fbx$/i.test(f.name)){await loadFBXWorkflow(f);return;}fbxMode=false;fbxRoot=null;
+$('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(/\.fbx$/i.test(f.name)){await loadFBXWorkflow(f);return;}fbxMode=false;fbxRoot=null;
  say('Đang đọc tiêu đề GLB...');$('loadPreview').disabled=true;$('cleanCustom').disabled=true;loadedFileSize=f.size;
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  const parsed=await parseGLBFile(f);
